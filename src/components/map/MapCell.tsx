@@ -6,10 +6,11 @@ import { cn } from '@/lib/utils';
 interface MapCellProps {
   location: WarehouseLocation;
   isSelected: boolean;
+  isHighlighted?: boolean;
   onClick: (location: WarehouseLocation) => void;
 }
 
-export const MapCell: React.FC<MapCellProps> = ({ location, isSelected, onClick }) => {
+export const MapCell: React.FC<MapCellProps> = ({ location, isSelected, isHighlighted, onClick }) => {
   const { code, is_transfer_point, occupied, pallet } = location;
 
   const getCellState = (): 'transfer' | 'occupied' | 'free' => {
@@ -71,6 +72,7 @@ export const MapCell: React.FC<MapCellProps> = ({ location, isSelected, onClick 
         'group relative flex aspect-square flex-col justify-between rounded-xl border-2 p-2 sm:p-2.5 text-left transition-all duration-150',
         'focus:outline-hidden focus:ring-2 focus:ring-offset-2',
         styles.container,
+        isHighlighted && 'ring-4 ring-amber-400 ring-offset-2 scale-105 z-10 animate-pulse',
         isSelected
           ? 'ring-3 ring-blue-600 ring-offset-2 shadow-md scale-[1.02]'
           : 'shadow-2xs hover:shadow-xs'

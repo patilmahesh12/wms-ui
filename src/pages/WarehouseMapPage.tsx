@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { useWarehouseMap } from '@/hooks/useWarehouseMap';
+import { useAuth } from '@/context/AuthContext';
 import { WarehouseLocation } from '@/types';
 import { MapCell } from '@/components/map/MapCell';
 import { MapLegend } from '@/components/map/MapLegend';
 import { PalletDetailsPanel } from '@/components/map/PalletDetailsPanel';
+import { LoadPalletDialog } from '@/components/map/LoadPalletDialog';
 import {
   RotateCw,
   AlertTriangle,
@@ -12,17 +14,29 @@ import {
   Boxes,
   ArrowDownUp,
   Loader2,
+  PlusCircle,
 } from 'lucide-react';
 
 const COLUMNS = ['A', 'B', 'C', 'D', 'E'];
 const ROWS = [1, 2, 3, 4, 5];
 
 export const WarehouseMapPage: React.FC = () => {
+  const { user } = useAuth();
   const { data, isLoading, isPolling, pollingError, lastUpdated, refresh } =
     useWarehouseMap(3000);
 
   const [selectedLocation, setSelectedLocation] =
     useState<WarehouseLocation | null>(null);
+  const [isLoadDialogOpen, setIsLoadDialogOpen] = useState(false);
+  const [loadInitialDest, setLoadInitialDest] = useState<string | undefined>(undefined);
+  const [highlightedCellCode, setHighlightedCellCode] = useState<string | null>(null);
+
+  // Can the current user load pallets? (Technician and Admin only; hidden for auditors)
+  const canLoad = user?.role === 'technician' || user?.role === 'admin';
+
+  // Free storage locations (excluding A1)
+  const freeLocations =
+    data?.locations.filter((loc) => !loc.is_transfer_point && !loc.occupied) ?? [];
 
   // Sync selected location with latest polled data
   const currentSelectedState = selectedLocation
@@ -30,15 +44,38 @@ export const WarehouseMapPage: React.FC = () => {
     : null;
 
   const handleCellClick = (location: WarehouseLocation) => {
-    // If clicking same location, keep it open or toggle; clicking selects it
     setSelectedLocation(location);
+    // If user clicked a free storage cell, preselect it for load dialog
+    if (!location.is_transfer_point && !location.occupied) {
+      setLoadInitialDest(location.code);
+    }
   };
 
   const handleClosePanel = () => {
     setSelectedLocation(null);
   };
 
-  // Helper to find location object for a given col & row
+  const handleOpenLoadDialog = (preselectedDest?: string) => {
+    setLoadInitialDest(preselectedDest || (freeLocations[0]?.code ?? ''));
+    setIsLoadDialogOpen(true);
+  };
+
+  const handleLoadSuccess = (_palletNumber: string, destinationCode: string) => {
+    setHighlightedCellCode(destinationCode);
+    setTimeout(() => {
+      setHighlightedCellCode(null);
+    }, 3500);
+    refresh();
+  };
+
+  const handleUnloadSuccess = (_palletNumber: string, locationCode: string) => {
+    setHighlightedCellCode(locationCode);
+    setTimeout(() => {
+      setHighlightedCellCode(null);
+    }, 3500);
+    refresh();
+  };
+
   const getLocation = (col: string, row: number): WarehouseLocation | undefined => {
     if (!data?.locations) return undefined;
     return data.locations.find((l) => l.column === col && l.row === row);
@@ -62,8 +99,22 @@ export const WarehouseMapPage: React.FC = () => {
           </p>
         </div>
 
-        {/* Polling status & manual refresh */}
-        <div className="flex items-center gap-3 self-start sm:self-auto">
+        {/* Action Controls & Polling Status */}
+        <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+          {/* Load Pallet Button (Technician and Admin only) */}
+          {canLoad && (
+            <button
+              type="button"
+              data-testid="load-button"
+              onClick={() => handleOpenLoadDialog(selectedLocation && !selectedLocation.occupied && !selectedLocation.is_transfer_point ? selectedLocation.code : undefined)}
+              disabled={isLoading || freeLocations.length === 0}
+              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 focus:outline-hidden focus:ring-2 focus:ring-blue-500 disabled:opacity-50 transition-colors"
+            >
+              <PlusCircle className="h-4 w-4" />
+              <span>Load Pallet</span>
+            </button>
+          )}
+
           <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-600 shadow-2xs">
             <span className="relative flex h-2 w-2">
               <span
@@ -215,7 +266,7 @@ export const WarehouseMapPage: React.FC = () => {
               Floor Plan Grid
             </h2>
             <p className="text-xs text-slate-500">
-              Select any cell to inspect pallet specifications or cell status.
+              Select any cell to inspect pallet specifications, load new pallets, or trigger unloads.
             </p>
           </div>
         </div>
@@ -272,6 +323,7 @@ export const WarehouseMapPage: React.FC = () => {
                           key={location.code}
                           location={location}
                           isSelected={selectedLocation?.code === location.code}
+                          isHighlighted={highlightedCellCode === location.code}
                           onClick={handleCellClick}
                         />
                       );
@@ -294,6 +346,18 @@ export const WarehouseMapPage: React.FC = () => {
         selectedLocation={selectedLocation}
         currentLocationState={currentSelectedState}
         onClose={handleClosePanel}
+        onRefreshMap={refresh}
+        onUnloadSuccess={handleUnloadSuccess}
+      />
+
+      {/* Load Pallet Dialog */}
+      <LoadPalletDialog
+        isOpen={isLoadDialogOpen}
+        freeLocations={freeLocations}
+        initialDestination={loadInitialDest}
+        onClose={() => setIsLoadDialogOpen(false)}
+        onSuccess={handleLoadSuccess}
+        onRefreshMap={refresh}
       />
     </div>
   );

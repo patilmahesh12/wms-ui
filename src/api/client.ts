@@ -5,6 +5,11 @@ import {
   PalletDetail,
   ShuttleData,
   ApiErrorResponse,
+  PalletLoadPayload,
+  DashboardData,
+  UserCreatePayload,
+  UserUpdatePayload,
+  SetPasswordPayload,
 } from '@/types';
 
 // API base URL configured at build/dev time or fallback
@@ -106,7 +111,7 @@ export async function apiRequest<T>(endpoint: string, options: RequestOptions = 
       ...options,
       headers,
     });
-  } catch (err) {
+  } catch {
     throw new ApiError(
       'Unable to connect to the warehouse API server. Please check your network connection or verify that the API is running.',
       'network_error',
@@ -201,13 +206,63 @@ export const warehouseApi = {
     return apiRequest<PalletDetail>(`/api/pallets/${id}/`);
   },
 
+  loadPallet: async (data: PalletLoadPayload): Promise<PalletDetail> => {
+    return apiRequest<PalletDetail>('/api/pallets/load/', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  unloadLocation: async (code: string): Promise<PalletDetail> => {
+    return apiRequest<PalletDetail>(`/api/locations/${encodeURIComponent(code)}/unload/`, {
+      method: 'POST',
+    });
+  },
+
   getShuttle: async (): Promise<ShuttleData> => {
     return apiRequest<ShuttleData>('/api/shuttle/');
+  },
+
+  getDashboard: async (signal?: AbortSignal): Promise<DashboardData> => {
+    return apiRequest<DashboardData>('/api/dashboard/', { signal });
   },
 };
 
 export const shuttleApi = {
   getShuttle: async (): Promise<ShuttleData> => {
     return warehouseApi.getShuttle();
+  },
+};
+
+export const usersApi = {
+  getUsers: async (): Promise<User[]> => {
+    return apiRequest<User[]>('/api/users/');
+  },
+
+  createUser: async (data: UserCreatePayload): Promise<User> => {
+    return apiRequest<User>('/api/users/', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  updateUser: async (id: number, data: UserUpdatePayload): Promise<User> => {
+    return apiRequest<User>(`/api/users/${id}/`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  },
+
+  setPassword: async (id: number, data: SetPasswordPayload): Promise<{ message: string }> => {
+    return apiRequest<{ message: string }>(`/api/users/${id}/set-password/`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  deleteUser: async (id: number): Promise<{ message: string }> => {
+    return apiRequest<{ message: string }>(`/api/users/${id}/`, {
+      method: 'DELETE',
+    });
   },
 };
