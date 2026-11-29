@@ -35,21 +35,23 @@ export const LoadPalletDialog: React.FC<LoadPalletDialogProps> = ({
 
   const dialogRef = useRef<HTMLDivElement>(null);
   const firstInputRef = useRef<HTMLInputElement>(null);
+  const wasOpenRef = useRef(false);
 
   // Sync initial destination when dialog opens
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !wasOpenRef.current) {
       setGeneralError(null);
       setFieldErrors({});
       if (initialDestination) {
         setDestination(initialDestination);
-      } else if (freeLocations.length > 0 && !destination) {
+      } else if (freeLocations.length > 0) {
         setDestination(freeLocations[0].code);
       }
       setTimeout(() => {
         firstInputRef.current?.focus();
       }, 50);
     }
+    wasOpenRef.current = isOpen;
   }, [isOpen, initialDestination, freeLocations]);
 
   // Handle Escape key to close dialog
@@ -211,7 +213,7 @@ export const LoadPalletDialog: React.FC<LoadPalletDialogProps> = ({
         )}
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form noValidate onSubmit={handleSubmit} className="p-6 space-y-4">
           {/* Destination Location Select */}
           <div>
             <label
@@ -235,7 +237,12 @@ export const LoadPalletDialog: React.FC<LoadPalletDialogProps> = ({
                   : 'border-slate-200 bg-white focus:ring-blue-500 text-slate-900'
               }`}
             >
-              {freeLocations.length === 0 ? (
+              {destination && !freeLocations.some((l) => l.code === destination) && (
+                <option key={destination} value={destination}>
+                  Location {destination} (Now Occupied)
+                </option>
+              )}
+              {freeLocations.length === 0 && !destination ? (
                 <option value="">No free storage locations available</option>
               ) : (
                 freeLocations.map((loc) => (

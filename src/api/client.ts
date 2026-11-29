@@ -92,7 +92,14 @@ interface RequestOptions extends RequestInit {
 }
 
 export async function apiRequest<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
-  const url = `${API_BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
+  const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  // When running on local dev server (port 5173) against local API (port 8000), use Vite's proxy to avoid local CORS blocks
+  const isLocalDevProxy =
+    typeof window !== 'undefined' &&
+    window.location.port === '5173' &&
+    (!API_BASE_URL || API_BASE_URL.includes('127.0.0.1:8000') || API_BASE_URL.includes('localhost:8000'));
+
+  const url = isLocalDevProxy ? cleanEndpoint : `${API_BASE_URL}${cleanEndpoint}`;
   const token = getStoredToken();
 
   const headers: Record<string, string> = {
@@ -112,11 +119,27 @@ export async function apiRequest<T>(endpoint: string, options: RequestOptions = 
       headers,
     });
   } catch {
-    throw new ApiError(
-      'Unable to connect to the warehouse API server. Please check your network connection or verify that the API is running.',
-      'network_error',
-      0
-    );
+    // If direct fetch fails (e.g. CORS blocked in local dev environment), fallback to proxied relative URL
+    if (typeof window !== 'undefined' && url.startsWith('http')) {
+      try {
+        response = await fetch(cleanEndpoint, {
+          ...options,
+          headers,
+        });
+      } catch {
+        throw new ApiError(
+          'Unable to connect to the warehouse API server. Please check your network connection or verify that the API is running.',
+          'network_error',
+          0
+        );
+      }
+    } else {
+      throw new ApiError(
+        'Unable to connect to the warehouse API server. Please check your network connection or verify that the API is running.',
+        'network_error',
+        0
+      );
+    }
   }
 
   // Handle successful response

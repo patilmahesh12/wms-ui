@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { DashboardData } from '@/types';
 import { warehouseApi, ApiError } from '@/api/client';
+import { formatPalletAge } from '@/lib/utils';
 import {
   BarChart,
   Bar,
@@ -110,18 +111,6 @@ export const DashboardPage: React.FC = () => {
     };
   }, [fetchDashboard]);
 
-  // Format oldest pallet age seconds into readable human string
-  const formatAge = (seconds: number | null | undefined): string => {
-    if (seconds === null || seconds === undefined || seconds < 0) return '—';
-    if (seconds < 60) return `${seconds}s`;
-    const minutes = Math.floor(seconds / 60);
-    if (minutes < 60) return `${minutes}m ${seconds % 60}s`;
-    const hours = Math.floor(minutes / 60);
-    if (hours < 24) return `${hours}h ${minutes % 60}m`;
-    const days = Math.floor(hours / 24);
-    const remHours = hours % 24;
-    return `${days}d ${remHours}h`;
-  };
 
   const formatDateLabel = (isoDate: string): string => {
     try {
@@ -445,7 +434,7 @@ export const DashboardPage: React.FC = () => {
                   Oldest Pallet Age
                 </span>
                 <div className="mt-1 font-mono text-3xl font-extrabold text-indigo-950">
-                  {formatAge(data.oldest_pallet_age_seconds)}
+                  {formatPalletAge(data.oldest_pallet_age_seconds)}
                 </div>
                 <p className="text-xs text-slate-500 mt-0.5">Time since oldest in-stock pallet was loaded</p>
               </div>

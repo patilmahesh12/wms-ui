@@ -30,11 +30,31 @@ export default defineConfig(({ mode }) => {
       host,
       port,
       strictPort: true,
+      proxy: {
+        '/api': {
+          target: apiBaseUrl,
+          changeOrigin: true,
+        },
+        '/health': {
+          target: apiBaseUrl,
+          changeOrigin: true,
+        },
+      },
     },
     preview: {
       host,
       port,
       strictPort: true,
+      proxy: {
+        '/api': {
+          target: apiBaseUrl,
+          changeOrigin: true,
+        },
+        '/health': {
+          target: apiBaseUrl,
+          changeOrigin: true,
+        },
+      },
     },
     define: {
       __API_BASE_URL__: JSON.stringify(apiBaseUrl),
