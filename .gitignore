@@ -1,0 +1,18 @@
+# Dependencies
+node_modules/
+
+# Production build output
+dist/
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Test outputs
+playwright-report/
+test-results/
+
+# Editor directories and miscellaneous
+.DS_Store
+*.log
