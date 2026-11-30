@@ -8,16 +8,18 @@ export default defineConfig(({ mode }) => {
   const host = process.env.HOST || env.HOST || '127.0.0.1';
   const port = parseInt(process.env.PORT || env.PORT || '5173', 10);
 
+  // In production builds, default to empty string so that client code doesn't bundle a hardcoded localhost fallback.
+  // In development, default to 'http://127.0.0.1:8000'.
   const rawApiBaseUrl = (
-    process.env.API_BASE_URL ||
-    env.API_BASE_URL ||
     process.env.VITE_API_BASE_URL ||
     env.VITE_API_BASE_URL ||
+    process.env.API_BASE_URL ||
+    env.API_BASE_URL ||
     process.env.REACT_APP_API_BASE_URL ||
     env.REACT_APP_API_BASE_URL ||
-    'http://127.0.0.1:8000'
+    (mode === 'production' ? '' : 'http://127.0.0.1:8000')
   );
-  const apiBaseUrl = rawApiBaseUrl.replace(/\/+$/, '');
+  const apiBaseUrl = rawApiBaseUrl ? rawApiBaseUrl.replace(/\/+$/, '') : '';
 
   return {
     plugins: [react()],
@@ -32,11 +34,11 @@ export default defineConfig(({ mode }) => {
       strictPort: true,
       proxy: {
         '/api': {
-          target: apiBaseUrl,
+          target: apiBaseUrl || 'http://127.0.0.1:8000',
           changeOrigin: true,
         },
         '/health': {
-          target: apiBaseUrl,
+          target: apiBaseUrl || 'http://127.0.0.1:8000',
           changeOrigin: true,
         },
       },
@@ -47,11 +49,11 @@ export default defineConfig(({ mode }) => {
       strictPort: true,
       proxy: {
         '/api': {
-          target: apiBaseUrl,
+          target: apiBaseUrl || 'http://127.0.0.1:8000',
           changeOrigin: true,
         },
         '/health': {
-          target: apiBaseUrl,
+          target: apiBaseUrl || 'http://127.0.0.1:8000',
           changeOrigin: true,
         },
       },

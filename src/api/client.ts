@@ -13,11 +13,18 @@ import {
 } from '@/types';
 
 // API base URL configured at build/dev time or fallback
+// In production builds, __API_BASE_URL__ or import.meta.env values are evaluated directly.
 export const API_BASE_URL = (
-  (typeof __API_BASE_URL__ !== 'undefined' ? __API_BASE_URL__ : '') ||
-  (import.meta.env.VITE_API_BASE_URL as string | undefined) ||
-  'http://127.0.0.1:8000'
+  (typeof __API_BASE_URL__ !== 'undefined' && __API_BASE_URL__)
+    ? __API_BASE_URL__
+    : ((import.meta.env.VITE_API_BASE_URL as string | undefined) ||
+       (import.meta.env.API_BASE_URL as string | undefined) ||
+       (import.meta.env.REACT_APP_API_BASE_URL as string | undefined) ||
+       (import.meta.env.DEV ? 'http://127.0.0.1:8000' : ''))
 ).replace(/\/+$/, '');
+
+export const SERVER_UNREACHABLE_MESSAGE =
+  'Unable to reach the warehouse server. The server may be waking up from sleep (free instances spin down after inactivity). Please wait about a minute and retry.';
 
 export class ApiError extends Error {
   code: string;
@@ -93,13 +100,22 @@ interface RequestOptions extends RequestInit {
 
 export async function apiRequest<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
   const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
-  // When running on local dev server (port 5173) against local API (port 8000), use Vite's proxy to avoid local CORS blocks
-  const isLocalDevProxy =
-    typeof window !== 'undefined' &&
-    window.location.port === '5173' &&
-    (!API_BASE_URL || API_BASE_URL.includes('127.0.0.1:8000') || API_BASE_URL.includes('localhost:8000'));
 
-  const url = isLocalDevProxy ? cleanEndpoint : `${API_BASE_URL}${cleanEndpoint}`;
+  // In production builds, always use the full absolute API URL.
+  // In development mode only, route requests through Vite dev proxy if running on dev port 5173.
+  let url = `${API_BASE_URL}${cleanEndpoint}`;
+
+  if (import.meta.env.DEV) {
+    const isLocalDevProxy =
+      typeof window !== 'undefined' &&
+      window.location.port === '5173' &&
+      (!API_BASE_URL || API_BASE_URL.includes('127.0.0.1') || API_BASE_URL.includes('localhost'));
+
+    if (isLocalDevProxy) {
+      url = cleanEndpoint;
+    }
+  }
+
   const token = getStoredToken();
 
   const headers: Record<string, string> = {
@@ -112,34 +128,52 @@ export async function apiRequest<T>(endpoint: string, options: RequestOptions = 
     headers['Authorization'] = `Token ${token}`;
   }
 
+  // 60-second request timeout for cold starts on free hosting (Render free tier sleeps after inactivity)
+  const controller = new AbortController();
+  let timedOut = false;
+  const timeoutId = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, 60000);
+
+  if (options.signal) {
+    options.signal.addEventListener('abort', () => controller.abort(options.signal?.reason));
+  }
+
   let response: Response;
   try {
     response = await fetch(url, {
       ...options,
       headers,
+      signal: controller.signal,
     });
   } catch {
-    // If direct fetch fails (e.g. CORS blocked in local dev environment), fallback to proxied relative URL
-    if (typeof window !== 'undefined' && url.startsWith('http')) {
+    // If running in development server, try proxy fallback
+    if (import.meta.env.DEV && typeof window !== 'undefined' && url.startsWith('http')) {
       try {
         response = await fetch(cleanEndpoint, {
           ...options,
           headers,
+          signal: controller.signal,
         });
       } catch {
+        clearTimeout(timeoutId);
         throw new ApiError(
-          'Unable to connect to the warehouse API server. Please check your network connection or verify that the API is running.',
-          'network_error',
+          SERVER_UNREACHABLE_MESSAGE,
+          timedOut ? 'request_timeout' : 'network_error',
           0
         );
       }
     } else {
+      clearTimeout(timeoutId);
       throw new ApiError(
-        'Unable to connect to the warehouse API server. Please check your network connection or verify that the API is running.',
-        'network_error',
+        SERVER_UNREACHABLE_MESSAGE,
+        timedOut ? 'request_timeout' : 'network_error',
         0
       );
     }
+  } finally {
+    clearTimeout(timeoutId);
   }
 
   // Handle successful response

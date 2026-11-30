@@ -51,13 +51,18 @@ export const LoginPage: React.FC = () => {
           setErrorMessage('Your account has been deactivated. Please contact an administrator.');
         } else if (err.status === 429 || err.code === 'throttled') {
           setErrorMessage('Too many login attempts. Please wait a moment before trying again.');
-        } else if (err.code === 'network_error') {
-          setErrorMessage('Unable to connect to warehouse server. Please verify the API is running.');
+        } else if (err.code === 'network_error' || err.code === 'request_timeout' || err.status === 0) {
+          setErrorMessage(
+            err.message ||
+              'Unable to reach the warehouse server. The server may be waking up from sleep (free instances spin down after inactivity). Please wait about a minute and retry.'
+          );
         } else {
           setErrorMessage(err.message || 'Login failed. Please check your credentials.');
         }
       } else {
-        setErrorMessage('An unexpected error occurred during login. Please try again.');
+        setErrorMessage(
+          'Unable to reach the warehouse server. The server may be waking up from sleep (free instances spin down after inactivity). Please wait about a minute and retry.'
+        );
       }
     } finally {
       setIsSubmitting(false);
