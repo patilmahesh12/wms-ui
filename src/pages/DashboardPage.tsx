@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { DashboardData } from '@/types';
 import { warehouseApi, ApiError } from '@/api/client';
-import { formatPalletAge } from '@/lib/utils';
+import { formatPalletAge, formatHumanDateTime, formatShortDate } from '@/lib/utils';
+import { PageHeader } from '@/components/layout/PageHeader';
 import {
   BarChart,
   Bar,
@@ -11,20 +12,7 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from 'recharts';
-import {
-  RotateCw,
-  AlertTriangle,
-  PackageCheck,
-  CheckCircle2,
-  Boxes,
-  Percent,
-  Clock,
-  Layers,
-  History,
-  ArrowUpRight,
-  ArrowDownLeft,
-  Loader2,
-} from 'lucide-react';
+import { RotateCw, AlertTriangle } from 'lucide-react';
 
 export const DashboardPage: React.FC = () => {
   const [data, setData] = useState<DashboardData | null>(null);
@@ -60,7 +48,7 @@ export const DashboardPage: React.FC = () => {
         if (err instanceof ApiError) {
           setError(err.message);
         } else {
-          setError('Failed to fetch dashboard analytics. Retrying...');
+          setError('Unable to load dashboard analytics. Check connection and retry.');
         }
         setIsLoading(false);
       }
@@ -71,7 +59,6 @@ export const DashboardPage: React.FC = () => {
     }
   }, []);
 
-  // 10-second visibility-aware polling
   useEffect(() => {
     isMountedRef.current = true;
     fetchDashboard(false);
@@ -111,473 +98,406 @@ export const DashboardPage: React.FC = () => {
     };
   }, [fetchDashboard]);
 
-
-  const formatDateLabel = (isoDate: string): string => {
-    try {
-      const parts = isoDate.split('-');
-      if (parts.length === 3) {
-        const d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
-        return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
-      }
-      return isoDate;
-    } catch {
-      return isoDate;
-    }
+  const formatTime = (date: Date | null) => {
+    if (!date) return '—';
+    return date.toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    });
   };
 
-  const formatDateTime = (dateStr?: string | null) => {
-    if (!dateStr) return '—';
-    try {
-      const d = new Date(dateStr);
-      return d.toLocaleString(undefined, {
-        dateStyle: 'short',
-        timeStyle: 'medium',
-      });
-    } catch {
-      return dateStr;
-    }
-  };
-
-  const formatChartData = data?.history.map((item, index) => ({
-    ...item,
-    formattedDate: formatDateLabel(item.date) + (index === (data?.history.length ?? 0) - 1 ? ' (Today)' : ''),
-  })) ?? [];
+  const formatChartData =
+    data?.history.map((item, index) => ({
+      ...item,
+      formattedDate:
+        formatShortDate(item.date) +
+        (index === (data?.history.length ?? 0) - 1 ? ' (Today)' : ''),
+    })) ?? [];
 
   return (
     <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-            Auditor Dashboard
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Capacity trends, 7-day historical audit snapshots, and active stock inventory.
-          </p>
-        </div>
+      <PageHeader
+        title="Auditor Dashboard"
+        description="Current storage utilization, 7-day occupancy history, and active pallet ledger."
+        actions={
+          <>
+            <span className="font-mono text-[13px] text-[var(--text-muted)] tabular-nums">
+              Updated {formatTime(lastUpdated)}
+            </span>
+            <button
+              type="button"
+              onClick={() => fetchDashboard(true)}
+              disabled={isLoading || isRefreshing}
+              aria-label="Refresh dashboard data"
+              className="btn-base btn-secondary btn-sm"
+            >
+              <RotateCw
+                className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+              <span>Refresh</span>
+            </button>
+          </>
+        }
+      />
 
-        {/* Polling status & manual refresh */}
-        <div className="flex items-center gap-3 self-start sm:self-auto">
-          {lastUpdated && (
-            <div className="flex items-center gap-1.5 text-xs text-slate-500">
-              <Clock className="h-3.5 w-3.5" />
-              <span>
-                Updated {lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
-              </span>
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={() => fetchDashboard(true)}
-            disabled={isLoading || isRefreshing}
-            aria-label="Refresh dashboard data"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-500 disabled:opacity-50 transition-colors"
-          >
-            <RotateCw
-              className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin text-blue-600' : ''}`}
-            />
-            <span>Refresh</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Error alert */}
       {error && (
         <div
           role="alert"
-          className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 shadow-2xs"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-[var(--danger-border)] bg-[var(--danger-soft)] px-4 py-3 text-[15px] text-[var(--danger-text)]"
         >
-          <div className="flex items-center gap-3">
-            <AlertTriangle className="h-5 w-5 shrink-0 text-rose-600" />
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="h-5 w-5 shrink-0" aria-hidden="true" />
             <span>{error}</span>
           </div>
           <button
             type="button"
             onClick={() => fetchDashboard(true)}
-            className="text-xs font-semibold text-rose-900 underline hover:no-underline"
+            className="btn-base btn-secondary btn-sm"
           >
             Retry
           </button>
         </div>
       )}
 
-      {/* Loading state */}
       {isLoading ? (
-        <div className="flex h-96 flex-col items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white shadow-xs">
-          <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
-          <p className="text-sm font-medium text-slate-600">
-            Calculating capacity metrics and loading 7-day historical audit log...
-          </p>
+        <div className="panel p-8 text-center text-[15px] text-[var(--text-muted)]">
+          Loading dashboard metrics...
         </div>
-      ) : data ? (
+      ) : !data ? (
+        <div className="panel p-8 text-center space-y-3">
+          <p className="text-[15px] text-[var(--text-muted)]">No dashboard data available.</p>
+          <button
+            type="button"
+            onClick={() => fetchDashboard(true)}
+            className="btn-base btn-secondary btn-sm"
+          >
+            Retry
+          </button>
+        </div>
+      ) : (
         <>
-          {/* Current Stats Cards */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-            {/* Occupied Count */}
-            <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-4 shadow-2xs">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-rose-700">
-                  Occupied
-                </span>
-                <PackageCheck className="h-4 w-4 text-rose-600" />
+          {/* Top KPI Row: 4 across on desktop, 2 across on mobile, 20px padding */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="panel p-5">
+              <div
+                data-testid="dashboard-occupied"
+                className="font-mono text-[36px] sm:text-[40px] font-semibold leading-none text-[var(--text-primary)] tabular-nums"
+              >
+                {data.current.occupied}
               </div>
-              <div className="mt-2 flex items-baseline gap-1">
-                <span
-                  data-testid="dashboard-occupied"
-                  className="font-mono text-2xl font-bold tracking-tight text-rose-950 sm:text-3xl"
-                >
-                  {data.current.occupied}
-                </span>
-                <span className="text-xs text-rose-600">cells</span>
-              </div>
-              <p className="mt-1 text-xs text-rose-700/80">Active pallets stored</p>
+              <div className="mt-2 text-[14px] text-[var(--text-muted)]">Occupied cells</div>
             </div>
 
-            {/* Free Count */}
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 shadow-2xs">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
-                  Free Capacity
-                </span>
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+            <div className="panel p-5">
+              <div
+                data-testid="dashboard-free"
+                className="font-mono text-[36px] sm:text-[40px] font-semibold leading-none text-[var(--text-primary)] tabular-nums"
+              >
+                {data.current.free}
               </div>
-              <div className="mt-2 flex items-baseline gap-1">
-                <span
-                  data-testid="dashboard-free"
-                  className="font-mono text-2xl font-bold tracking-tight text-emerald-950 sm:text-3xl"
-                >
-                  {data.current.free}
-                </span>
-                <span className="text-xs text-emerald-600">cells</span>
-              </div>
-              <p className="mt-1 text-xs text-emerald-700/80">Available storage</p>
+              <div className="mt-2 text-[14px] text-[var(--text-muted)]">Free capacity</div>
             </div>
 
-            {/* Total Storage */}
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Total Storage
-                </span>
-                <Boxes className="h-4 w-4 text-slate-400" />
+            <div className="panel p-5">
+              <div
+                data-testid="dashboard-total"
+                className="font-mono text-[36px] sm:text-[40px] font-semibold leading-none text-[var(--text-primary)] tabular-nums"
+              >
+                {data.current.total_storage}
               </div>
-              <div className="mt-2 flex items-baseline gap-1">
-                <span
-                  data-testid="dashboard-total"
-                  className="font-mono text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl"
-                >
-                  {data.current.total_storage}
-                </span>
-                <span className="text-xs text-slate-500">cells</span>
-              </div>
-              <p className="mt-1 text-xs text-slate-500">Excludes Transfer A1</p>
+              <div className="mt-2 text-[14px] text-[var(--text-muted)]">Total storage</div>
             </div>
 
-            {/* Occupancy Percent */}
-            <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-4 shadow-2xs">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-blue-700">
-                  Occupancy
-                </span>
-                <Percent className="h-4 w-4 text-blue-600" />
+            <div className="panel p-5">
+              <div
+                data-testid="dashboard-percent"
+                className="font-mono text-[36px] sm:text-[40px] font-semibold leading-none text-[var(--text-primary)] tabular-nums"
+              >
+                {data.current.occupancy_percent}%
               </div>
-              <div className="mt-2 flex items-baseline gap-1">
-                <span
-                  data-testid="dashboard-percent"
-                  className="font-mono text-2xl font-bold tracking-tight text-blue-950 sm:text-3xl"
-                >
-                  {data.current.occupancy_percent}%
-                </span>
-              </div>
-              <p className="mt-1 text-xs text-blue-700/80">Storage utilization</p>
+              <div className="mt-2 text-[14px] text-[var(--text-muted)]">Utilization</div>
             </div>
           </div>
 
-          {/* 7-Day Historical Occupancy Chart */}
-          <div
-            data-testid="dashboard-chart"
-            className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6"
-          >
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4">
-              <div>
-                <h2 className="text-base font-semibold text-slate-900 sm:text-lg">
-                  7-Day Storage Occupancy & Capacity History
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Stacked daily breakdown showing occupied vs. free capacity over the 7 days ending today.
-                </p>
+          {/* Chart (left, wider) + Compact Stock Summary (right) on desktop */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+            {/* 7-Day Historical Occupancy Chart */}
+            <section data-testid="dashboard-chart" className="panel p-5 lg:col-span-2">
+              <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2 className="text-[19px] font-semibold text-[var(--text-primary)]">
+                    7-day storage occupancy
+                  </h2>
+                  <p className="mt-0.5 text-[14px] text-[var(--text-muted)]">
+                    Stacked occupied and free storage cells per day.
+                  </p>
+                </div>
+                <div className="flex items-center gap-4 text-[14px] text-[var(--text-secondary)]">
+                  <span className="inline-flex items-center gap-2">
+                    <span className="h-3 w-3 rounded-[2px] bg-[#b83b3b]" aria-hidden="true" />
+                    Occupied
+                  </span>
+                  <span className="inline-flex items-center gap-2">
+                    <span className="h-3 w-3 rounded-[2px] bg-[#2e7d4f]" aria-hidden="true" />
+                    Free
+                  </span>
+                </div>
               </div>
-              <div className="mt-2 sm:mt-0 flex items-center gap-3 text-xs text-slate-500">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-3 w-3 rounded-xs bg-rose-500" />
-                  Occupied
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-3 w-3 rounded-xs bg-emerald-500" />
-                  Free
-                </span>
+
+              <div className="h-[280px] sm:h-[320px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={formatChartData}
+                    margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e7e5de" />
+                    <XAxis
+                      dataKey="formattedDate"
+                      tick={{ fontSize: 13, fill: '#5f5c55' }}
+                      axisLine={{ stroke: '#d6d3cb' }}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      domain={[0, 24]}
+                      ticks={[0, 6, 12, 18, 24]}
+                      tick={{ fontSize: 13, fill: '#5f5c55' }}
+                      axisLine={{ stroke: '#d6d3cb' }}
+                      tickLine={false}
+                    />
+                    <Tooltip
+                      content={({ active, payload }) => {
+                        if (active && payload && payload.length) {
+                          const d = payload[0].payload as {
+                            date: string;
+                            occupied: number;
+                            free: number;
+                          };
+                          return (
+                            <div className="panel p-3 text-[14px] space-y-1">
+                              <p className="font-mono font-semibold text-[var(--text-primary)]">
+                                {formatShortDate(d.date)}
+                              </p>
+                              <p className="font-mono text-[var(--map-occupied-text)] tabular-nums">
+                                Occupied: {d.occupied}
+                              </p>
+                              <p className="font-mono text-[var(--map-free-text)] tabular-nums">
+                                Free: {d.free}
+                              </p>
+                            </div>
+                          );
+                        }
+                        return null;
+                      }}
+                    />
+                    <Bar
+                      dataKey="occupied"
+                      name="Occupied"
+                      stackId="capacity"
+                      fill="#b83b3b"
+                      radius={[0, 0, 0, 0]}
+                    />
+                    <Bar
+                      dataKey="free"
+                      name="Free"
+                      stackId="capacity"
+                      fill="#2e7d4f"
+                      radius={[2, 2, 0, 0]}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
               </div>
-            </div>
 
-            <div className="h-72 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={formatChartData}
-                  margin={{ top: 10, right: 10, left: -10, bottom: 0 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                  <XAxis
-                    dataKey="formattedDate"
-                    tick={{ fontSize: 11, fill: '#64748b' }}
-                    axisLine={{ stroke: '#cbd5e1' }}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    domain={[0, 24]}
-                    ticks={[0, 6, 12, 18, 24]}
-                    tick={{ fontSize: 11, fill: '#64748b' }}
-                    axisLine={{ stroke: '#cbd5e1' }}
-                    tickLine={false}
-                  />
-                  <Tooltip
-                    content={({ active, payload }) => {
-                      if (active && payload && payload.length) {
-                        const d = payload[0].payload as { date: string; occupied: number; free: number };
-                        return (
-                          <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-lg text-xs space-y-1">
-                            <p className="font-semibold text-slate-900">{d.date}</p>
-                            <p className="text-rose-600">Occupied: {d.occupied} cells</p>
-                            <p className="text-emerald-600">Free: {d.free} cells</p>
-                            <p className="text-slate-400 border-t border-slate-100 pt-1 font-mono">
-                              Total: 24 storage cells
-                            </p>
-                          </div>
-                        );
-                      }
-                      return null;
-                    }}
-                  />
-                  <Bar
-                    dataKey="occupied"
-                    name="Occupied"
-                    stackId="capacity"
-                    fill="#f43f5e"
-                    radius={[0, 0, 0, 0]}
-                  />
-                  <Bar
-                    dataKey="free"
-                    name="Free"
-                    stackId="capacity"
-                    fill="#10b981"
-                    radius={[4, 4, 0, 0]}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+              <p className="mt-4 border-t border-[var(--border-subtle)] pt-3 text-[13px] text-[var(--text-muted)]">
+                End-of-day storage counts in Asia/Kolkata; today is live; transfer point A1 is excluded so each day totals 24 cells.
+              </p>
 
-            {/* Required one-line definition explanation */}
-            <p className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500 italic text-center sm:text-left">
-              End-of-day storage counts; today is live; transfer point A1 excluded (each day totals 24 capacity).
-            </p>
-
-            {/* Accessible screen-reader table alternative */}
-            <details className="mt-3 text-xs text-slate-500">
-              <summary className="cursor-pointer hover:text-slate-700">
-                View accessible tabular data
-              </summary>
-              <div className="mt-2 overflow-x-auto">
-                <table className="w-full text-left text-[11px] border-collapse" aria-label="7-Day Historical Occupancy Breakdown">
-                  <thead>
-                    <tr className="border-b border-slate-200 font-semibold text-slate-700">
-                      <th className="py-1 px-2">Date</th>
-                      <th className="py-1 px-2">Occupied</th>
-                      <th className="py-1 px-2">Free</th>
-                      <th className="py-1 px-2">Total Storage</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.history.map((h) => (
-                      <tr key={h.date} className="border-b border-slate-100">
-                        <td className="py-1 px-2 font-mono">{h.date}</td>
-                        <td className="py-1 px-2 text-rose-700">{h.occupied}</td>
-                        <td className="py-1 px-2 text-emerald-700">{h.free}</td>
-                        <td className="py-1 px-2 text-slate-600">24</td>
+              <details className="mt-3 text-[14px] text-[var(--text-secondary)]">
+                <summary className="cursor-pointer font-medium hover:text-[var(--text-primary)]">
+                  Daily counts table
+                </summary>
+                <div className="mt-2 overflow-x-auto">
+                  <table
+                    className="w-full text-left text-[14px] border-collapse"
+                    aria-label="7-Day Historical Occupancy Breakdown"
+                  >
+                    <thead>
+                      <tr className="border-b border-[var(--border)] text-[13px] font-semibold text-[var(--text-secondary)]">
+                        <th className="py-2 px-3">Date</th>
+                        <th className="py-2 px-3 text-right">Occupied</th>
+                        <th className="py-2 px-3 text-right">Free</th>
+                        <th className="py-2 px-3 text-right">Total</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </details>
-          </div>
-
-          {/* Key Metrics: Total Units & Oldest Pallet */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs flex items-center justify-between">
-              <div>
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Total Units In Stock
-                </span>
-                <div className="mt-1 font-mono text-3xl font-extrabold text-slate-900">
-                  {data.total_units.toLocaleString()}
+                    </thead>
+                    <tbody className="divide-y divide-[var(--border-subtle)]">
+                      {data.history.map((h) => (
+                        <tr key={h.date} className="h-11">
+                          <td className="py-2 px-3 font-mono text-[14px]">{formatShortDate(h.date)}</td>
+                          <td className="py-2 px-3 text-right font-mono tabular-nums">{h.occupied}</td>
+                          <td className="py-2 px-3 text-right font-mono tabular-nums">{h.free}</td>
+                          <td className="py-2 px-3 text-right font-mono tabular-nums">24</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
-                <p className="text-xs text-slate-500 mt-0.5">Sum of all loaded pallet quantities</p>
-              </div>
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
-                <Layers className="h-6 w-6" />
-              </div>
-            </div>
+              </details>
+            </section>
 
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs flex items-center justify-between">
+            {/* Stock Summary Panel */}
+            <section className="panel p-5 space-y-5">
               <div>
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Oldest Pallet Age
-                </span>
-                <div className="mt-1 font-mono text-3xl font-extrabold text-indigo-950">
-                  {formatPalletAge(data.oldest_pallet_age_seconds)}
-                </div>
-                <p className="text-xs text-slate-500 mt-0.5">Time since oldest in-stock pallet was loaded</p>
-              </div>
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
-                <Clock className="h-6 w-6" />
-              </div>
-            </div>
-          </div>
-
-          {/* In-Stock Pallet Table */}
-          <div
-            data-testid="dashboard-pallet-table"
-            className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6"
-          >
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h2 className="text-base font-semibold text-slate-900 sm:text-lg">
-                  Active Stock Pallets ({data.pallets.length})
+                <h2 className="text-[19px] font-semibold text-[var(--text-primary)]">
+                  Stock summary
                 </h2>
-                <p className="text-xs text-slate-500">
-                  Currently stored inventory items with destination coordinates and load timestamps.
+                <p className="mt-0.5 text-[14px] text-[var(--text-muted)]">
+                  Active inventory totals across stored pallets.
                 </p>
               </div>
+
+              <div className="space-y-4 divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)] pt-4">
+                <div>
+                  <div className="font-mono text-[36px] font-semibold leading-none text-[var(--text-primary)] tabular-nums">
+                    {data.total_units.toLocaleString()}
+                  </div>
+                  <div className="mt-2 text-[14px] text-[var(--text-muted)]">
+                    Total units in stock
+                  </div>
+                </div>
+
+                <div className="pt-4">
+                  <div className="font-mono text-[36px] font-semibold leading-none text-[var(--text-primary)] tabular-nums">
+                    {formatPalletAge(data.oldest_pallet_age_seconds)}
+                  </div>
+                  <div className="mt-2 text-[14px] text-[var(--text-muted)]">
+                    Oldest pallet dwell age
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          {/* Active Stock Pallets Table */}
+          <section className="space-y-3">
+            <div>
+              <h2 className="text-[19px] font-semibold text-[var(--text-primary)]">
+                In-stock pallets ({data.pallets.length})
+              </h2>
+              <p className="text-[14px] text-[var(--text-muted)]">
+                Active inventory currently held in warehouse storage cells.
+              </p>
             </div>
 
-            {data.pallets.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-8 text-center text-sm text-slate-500">
-                No pallets currently in warehouse storage.
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs sm:text-sm">
-                  <thead className="border-b border-slate-200 bg-slate-50/75 text-[11px] font-semibold uppercase tracking-wider text-slate-600">
-                    <tr>
-                      <th className="py-3 px-3">Location</th>
-                      <th className="py-3 px-3">Pallet Number</th>
-                      <th className="py-3 px-3">Item / Product</th>
-                      <th className="py-3 px-3 text-right">Quantity</th>
-                      <th className="py-3 px-3">Loaded At</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {data.pallets.map((p) => (
-                      <tr key={p.id} className="hover:bg-slate-50/50 transition-colors">
-                        <td className="py-3 px-3">
-                          <span className="inline-block rounded-md bg-blue-100 px-2 py-0.5 font-mono text-xs font-bold text-blue-800">
+            <div data-testid="dashboard-pallet-table" className="panel overflow-hidden">
+              {data.pallets.length === 0 ? (
+                <div className="p-6 text-center text-[15px] text-[var(--text-muted)]">
+                  No pallets currently stored in warehouse cells.
+                </div>
+              ) : (
+                <div className="max-h-[440px] overflow-auto">
+                  <table className="w-full min-w-[600px] text-left border-collapse">
+                    <thead className="sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--bg-subtle)] text-[13px] font-semibold text-[var(--text-secondary)]">
+                      <tr className="h-11">
+                        <th className="py-2.5 px-4">Cell</th>
+                        <th className="py-2.5 px-4">Pallet number</th>
+                        <th className="py-2.5 px-4">Item</th>
+                        <th className="py-2.5 px-4 text-right">Quantity</th>
+                        <th className="py-2.5 px-4 text-right">Loaded</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--border-subtle)] text-[15px]">
+                      {data.pallets.map((p) => (
+                        <tr key={p.id} className="h-12 even:bg-[#faf9f6] hover:bg-[var(--bg-subtle)]">
+                          <td className="py-3 px-4 font-mono font-semibold text-[var(--text-primary)]">
                             {p.code || '—'}
-                          </span>
-                        </td>
-                        <td className="py-3 px-3 font-mono font-semibold text-slate-900">
-                          {p.pallet_number}
-                        </td>
-                        <td className="py-3 px-3 font-medium text-slate-800">
-                          {p.item_name}
-                        </td>
-                        <td className="py-3 px-3 text-right font-mono font-bold text-slate-900">
-                          {p.quantity.toLocaleString()}
-                        </td>
-                        <td className="py-3 px-3 text-xs text-slate-500">
-                          {formatDateTime(p.loaded_at)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
+                          </td>
+                          <td className="py-3 px-4 font-mono font-medium text-[var(--text-primary)]">
+                            {p.pallet_number}
+                          </td>
+                          <td className="py-3 px-4 text-[var(--text-primary)]">{p.item_name}</td>
+                          <td className="py-3 px-4 text-right font-mono font-medium text-[var(--text-primary)] tabular-nums">
+                            {p.quantity.toLocaleString()}
+                          </td>
+                          <td className="py-3 px-4 text-right font-mono text-[14px] text-[var(--text-muted)] tabular-nums">
+                            {formatHumanDateTime(p.loaded_at)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </section>
 
-          {/* 10 Most Recent Stock Events */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h2 className="text-base font-semibold text-slate-900 sm:text-lg flex items-center gap-2">
-                  <History className="h-5 w-5 text-slate-500" />
-                  Recent Stock Events (Audit Log)
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Last 10 load and unload transactions with staff attribution.
-                </p>
-              </div>
+          {/* Recent Stock Events Table */}
+          <section className="space-y-3">
+            <div>
+              <h2 className="text-[19px] font-semibold text-[var(--text-primary)]">
+                Recent stock events
+              </h2>
+              <p className="text-[14px] text-[var(--text-muted)]">
+                Last 10 load and unload movements with operator attribution.
+              </p>
             </div>
 
-            {data.recent_events.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center text-xs text-slate-500">
-                No recent stock events recorded.
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs sm:text-sm">
-                  <thead className="border-b border-slate-200 bg-slate-50/75 text-[11px] font-semibold uppercase tracking-wider text-slate-600">
-                    <tr>
-                      <th className="py-2.5 px-3">Action</th>
-                      <th className="py-2.5 px-3">Pallet</th>
-                      <th className="py-2.5 px-3">Item</th>
-                      <th className="py-2.5 px-3">Location</th>
-                      <th className="py-2.5 px-3">Performed By</th>
-                      <th className="py-2.5 px-3">Timestamp</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 text-xs">
-                    {data.recent_events.map((evt) => (
-                      <tr key={evt.id} className="hover:bg-slate-50/50">
-                        <td className="py-2.5 px-3">
-                          <span
-                            className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-semibold text-[11px] uppercase tracking-wide ${
-                              evt.event_type === 'load'
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : 'bg-rose-100 text-rose-800'
-                            }`}
-                          >
-                            {evt.event_type === 'load' ? (
-                              <ArrowUpRight className="h-3 w-3" />
-                            ) : (
-                              <ArrowDownLeft className="h-3 w-3" />
-                            )}
-                            {evt.event_type}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-3 font-mono font-bold text-slate-900">
-                          {evt.pallet_number}
-                        </td>
-                        <td className="py-2.5 px-3 text-slate-800 font-medium">
-                          {evt.item_name}
-                        </td>
-                        <td className="py-2.5 px-3 font-mono font-semibold text-blue-600">
-                          {evt.location_code}
-                        </td>
-                        <td className="py-2.5 px-3 text-slate-600">
-                          {evt.performed_by || 'System / Seed'}
-                        </td>
-                        <td className="py-2.5 px-3 text-slate-500">
-                          {formatDateTime(evt.timestamp)}
-                        </td>
+            <div className="panel overflow-hidden">
+              {data.recent_events.length === 0 ? (
+                <div className="p-6 text-center text-[15px] text-[var(--text-muted)]">
+                  No recent stock events recorded.
+                </div>
+              ) : (
+                <div className="max-h-[440px] overflow-auto">
+                  <table className="w-full min-w-[660px] text-left border-collapse">
+                    <thead className="sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--bg-subtle)] text-[13px] font-semibold text-[var(--text-secondary)]">
+                      <tr className="h-11">
+                        <th className="py-2.5 px-4">Action</th>
+                        <th className="py-2.5 px-4">Pallet</th>
+                        <th className="py-2.5 px-4">Item</th>
+                        <th className="py-2.5 px-4">Cell</th>
+                        <th className="py-2.5 px-4">Operator</th>
+                        <th className="py-2.5 px-4 text-right">Time</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--border-subtle)] text-[15px]">
+                      {data.recent_events.map((evt) => (
+                        <tr key={evt.id} className="h-12 even:bg-[#faf9f6] hover:bg-[var(--bg-subtle)]">
+                          <td className="py-3 px-4">
+                            <span
+                              className={`font-mono text-[13px] font-semibold uppercase ${
+                                evt.event_type === 'load'
+                                  ? 'text-[var(--map-free-text)]'
+                                  : 'text-[var(--map-occupied-text)]'
+                              }`}
+                            >
+                              {evt.event_type}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 font-mono font-medium text-[var(--text-primary)]">
+                            {evt.pallet_number}
+                          </td>
+                          <td className="py-3 px-4 text-[var(--text-primary)]">{evt.item_name}</td>
+                          <td className="py-3 px-4 font-mono font-semibold text-[var(--text-primary)]">
+                            {evt.location_code}
+                          </td>
+                          <td className="py-3 px-4 font-mono text-[14px] text-[var(--text-secondary)]">
+                            {evt.performed_by || 'Seeded'}
+                          </td>
+                          <td className="py-3 px-4 text-right font-mono text-[14px] text-[var(--text-muted)] tabular-nums">
+                            {formatHumanDateTime(evt.timestamp)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </section>
         </>
-      ) : null}
+      )}
     </div>
   );
 };

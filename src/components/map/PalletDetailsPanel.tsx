@@ -3,19 +3,8 @@ import { WarehouseLocation, PalletDetail } from '@/types';
 import { warehouseApi, ApiError } from '@/api/client';
 import { useAuth } from '@/context/AuthContext';
 import { UnloadConfirmDialog } from '@/components/map/UnloadConfirmDialog';
-import {
-  X,
-  Package,
-  Barcode,
-  Layers,
-  MapPin,
-  Calendar,
-  User,
-  ArrowDownUp,
-  CheckCircle2,
-  AlertTriangle,
-  Loader2,
-} from 'lucide-react';
+import { formatHumanDateTime } from '@/lib/utils';
+import { X, AlertTriangle } from 'lucide-react';
 
 interface PalletDetailsPanelProps {
   selectedLocation: WarehouseLocation | null;
@@ -41,7 +30,6 @@ export const PalletDetailsPanel: React.FC<PalletDetailsPanelProps> = ({
 
   const palletId = selectedLocation?.pallet?.id;
 
-  // Reset local unload state when selected location changes
   useEffect(() => {
     setIsUnloadedLocally(false);
   }, [selectedLocation?.code]);
@@ -88,31 +76,15 @@ export const PalletDetailsPanel: React.FC<PalletDetailsPanelProps> = ({
     return null;
   }
 
-  // Detect if location was unloaded live or locally
   const wasUnloadedLive =
     isUnloadedLocally ||
     (selectedLocation.occupied && currentLocationState && !currentLocationState.occupied);
 
-  // Can the current user unload this location?
-  // Technician and Admin only; forbidden for A1 or free cells or already unloaded
   const canUnload =
     (user?.role === 'technician' || user?.role === 'admin') &&
     selectedLocation.occupied &&
     !selectedLocation.is_transfer_point &&
     !wasUnloadedLive;
-
-  const formatDate = (dateStr?: string | null) => {
-    if (!dateStr) return '—';
-    try {
-      const d = new Date(dateStr);
-      return d.toLocaleString(undefined, {
-        dateStyle: 'medium',
-        timeStyle: 'medium',
-      });
-    } catch {
-      return dateStr;
-    }
-  };
 
   const handleUnloadSuccessInternal = async (palletNum: string, locCode: string) => {
     setIsUnloadedLocally(true);
@@ -127,19 +99,19 @@ export const PalletDetailsPanel: React.FC<PalletDetailsPanelProps> = ({
     <>
       <div
         data-testid="pallet-details"
-        className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-2xl transition-transform duration-200 ease-in-out"
+        className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-[var(--border)] bg-[var(--bg-surface)]"
         role="dialog"
         aria-labelledby="pallet-details-title"
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 bg-slate-50/80">
+        <div className="flex items-center justify-between border-b border-[var(--border)] bg-[var(--bg-subtle)] px-5 py-4">
           <div>
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              Location Inspection
-            </span>
+            <div className="text-[13px] font-medium text-[var(--text-muted)]">
+              Location Details
+            </div>
             <h3
               id="pallet-details-title"
-              className="text-lg font-mono font-bold text-slate-900"
+              className="font-mono text-[19px] font-semibold text-[var(--text-primary)]"
             >
               Location {selectedLocation.code}
             </h3>
@@ -148,207 +120,187 @@ export const PalletDetailsPanel: React.FC<PalletDetailsPanelProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close pallet details panel"
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600 focus:outline-hidden focus:ring-2 focus:ring-blue-500"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-[4px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
           >
-            <X className="h-5 w-5" />
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
-        {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          {/* State A: Location is Transfer Point A1 */}
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto p-5 space-y-5">
+          {/* State A: Transfer Point A1 */}
           {selectedLocation.is_transfer_point && (
-            <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-5 space-y-3">
-              <div className="flex items-center gap-2.5 text-blue-900 font-semibold text-sm">
-                <ArrowDownUp className="h-5 w-5 text-blue-600" />
-                <span>Primary Transfer Point (I/O Gate)</span>
+            <div className="space-y-4">
+              <div className="rounded-[4px] border border-[var(--border)] bg-[var(--bg-subtle)] p-4">
+                <div className="text-[16px] font-semibold text-[var(--text-primary)]">
+                  Primary Transfer Point
+                </div>
+                <p className="mt-1.5 text-[14px] text-[var(--text-secondary)] leading-relaxed">
+                  Transient entry and exit bay. Pallets pass through A1 during load and unload transfers and never remain stored here.
+                </p>
               </div>
-              <p className="text-xs text-blue-800 leading-relaxed">
-                A1 is the primary transient gateway for warehouse entry and exit. The automated shuttle transfers pallets between A1 and storage locations.
-              </p>
-              <div className="rounded-lg bg-white/80 p-3 border border-blue-100 text-xs text-slate-600 space-y-1">
-                <div><strong className="text-slate-800">Storage capacity:</strong> Excluded (Transient I/O only)</div>
-                <div><strong className="text-slate-800">Status:</strong> Operational</div>
-              </div>
+              <dl className="divide-y divide-[var(--border-subtle)] border-y border-[var(--border-subtle)] text-[15px]">
+                <div className="flex justify-between py-3">
+                  <dt className="text-[var(--text-muted)]">Type</dt>
+                  <dd className="font-mono font-medium text-[var(--text-primary)]">Transfer bay (I/O)</dd>
+                </div>
+                <div className="flex justify-between py-3">
+                  <dt className="text-[var(--text-muted)]">Storage capacity</dt>
+                  <dd className="font-mono text-[var(--text-primary)]">Excluded</dd>
+                </div>
+                <div className="flex justify-between py-3">
+                  <dt className="text-[var(--text-muted)]">Status</dt>
+                  <dd className="font-medium text-[var(--text-primary)]">Operational</dd>
+                </div>
+              </dl>
             </div>
           )}
 
-          {/* State B: Location is Free Storage */}
+          {/* State B: Free Storage */}
           {(!selectedLocation.is_transfer_point && !selectedLocation.occupied) || isUnloadedLocally ? (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-5 space-y-3">
-              <div className="flex items-center gap-2.5 text-emerald-900 font-semibold text-sm">
-                <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-                <span>Storage Location Available</span>
+            <div className="space-y-4">
+              <div className="rounded-[4px] border border-[var(--map-free-border)] bg-[var(--map-free-bg)] p-4 text-[14px] text-[var(--map-free-text)]">
+                <div className="font-semibold text-[16px]">Free storage location</div>
+                <p className="mt-1">
+                  Location <span className="font-mono font-semibold">{selectedLocation.code}</span> is empty and ready to receive a pallet.
+                </p>
               </div>
-              <p className="text-xs text-emerald-800 leading-relaxed">
-                Location <strong>{selectedLocation.code}</strong> is currently free and ready to receive a pallet.
-              </p>
-              <div className="rounded-lg bg-white/80 p-3 border border-emerald-100 text-xs text-slate-600 space-y-1">
-                <div><strong className="text-slate-800">Capacity:</strong> 1 Pallet</div>
-                <div><strong className="text-slate-800">Current Occupant:</strong> None</div>
-              </div>
+              <dl className="divide-y divide-[var(--border-subtle)] border-y border-[var(--border-subtle)] text-[15px]">
+                <div className="flex justify-between py-3">
+                  <dt className="text-[var(--text-muted)]">Capacity</dt>
+                  <dd className="font-mono text-[var(--text-primary)]">1 pallet</dd>
+                </div>
+                <div className="flex justify-between py-3">
+                  <dt className="text-[var(--text-muted)]">Occupant</dt>
+                  <dd className="font-mono text-[var(--text-primary)]">None</dd>
+                </div>
+              </dl>
             </div>
           ) : null}
 
-          {/* State C: Pallet Was Unloaded while panel was open */}
+          {/* State C: Pallet Unloaded Remotely While Open */}
           {wasUnloadedLive && !isUnloadedLocally && (
-            <div className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900">
-              <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600 mt-0.5" />
+            <div className="flex items-start gap-2.5 rounded-[4px] border border-[var(--warning-border)] bg-[var(--warning-soft)] p-3.5 text-[14px] text-[var(--warning-text)]">
+              <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" aria-hidden="true" />
               <div>
-                <strong className="font-semibold block text-sm">Pallet Removed</strong>
-                This pallet was unloaded in another operation and is no longer stored at location {selectedLocation.code}.
+                <strong className="block font-semibold text-[15px]">Pallet Removed</strong>
+                This pallet was unloaded in another session and is no longer at {selectedLocation.code}.
               </div>
             </div>
           )}
 
-          {/* State D: Location is Occupied (Loading state) */}
+          {/* State D: Loading */}
           {selectedLocation.occupied && !isUnloadedLocally && isLoading && (
-            <div className="flex min-h-[200px] flex-col items-center justify-center gap-3 text-slate-500">
-              <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
-              <span className="text-xs">Fetching pallet details...</span>
+            <div className="py-10 text-center text-[15px] text-[var(--text-muted)]">
+              Loading pallet details...
             </div>
           )}
 
-          {/* State E: Location is Occupied (Fetch Error) */}
+          {/* State E: Fetch Error */}
           {selectedLocation.occupied && !isUnloadedLocally && fetchError && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800">
+            <div className="rounded-[4px] border border-[var(--danger-border)] bg-[var(--danger-soft)] p-4 text-[14px] text-[var(--danger-text)]">
               <strong>Error loading pallet:</strong> {fetchError}
             </div>
           )}
 
-          {/* State F: Pallet Details Display */}
+          {/* State F: Occupied Pallet Definition List */}
           {selectedLocation.occupied && !isUnloadedLocally && !isLoading && (palletDetail || selectedLocation.pallet) && (
-            <div className="space-y-5">
-              {/* Title card */}
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Item Information
-                </span>
-                <h4 className="mt-1 text-base font-bold text-slate-900">
+            <div className="space-y-4">
+              <div>
+                <div className="text-[13px] font-medium text-[var(--text-muted)]">
+                  Item / Product
+                </div>
+                <h4 className="mt-1 text-[18px] font-semibold text-[var(--text-primary)]">
                   {palletDetail?.item_name || selectedLocation.pallet?.item_name}
                 </h4>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <span className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-900">
-                    <Package className="h-3.5 w-3.5" />
-                    In Stock
-                  </span>
-                  <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-xs font-medium text-slate-700">
-                    <Layers className="h-3.5 w-3.5" />
-                    Qty: {palletDetail?.quantity ?? selectedLocation.pallet?.quantity} units
-                  </span>
-                </div>
               </div>
 
-              {/* Detailed attributes grid */}
-              <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white shadow-2xs">
-                <div className="flex items-center justify-between p-3.5 text-xs sm:text-sm">
-                  <span className="flex items-center gap-2 text-slate-500 font-medium">
-                    <Package className="h-4 w-4 text-slate-400" />
-                    Pallet Number
-                  </span>
-                  <span className="font-mono font-semibold text-slate-900">
+              <dl className="divide-y divide-[var(--border-subtle)] border-y border-[var(--border-subtle)] text-[15px]">
+                <div className="flex items-center justify-between py-3">
+                  <dt className="text-[var(--text-muted)]">Pallet number</dt>
+                  <dd className="font-mono font-semibold text-[var(--text-primary)]">
                     {palletDetail?.pallet_number || selectedLocation.pallet?.pallet_number}
-                  </span>
+                  </dd>
                 </div>
 
-                <div className="flex items-center justify-between p-3.5 text-xs sm:text-sm">
-                  <span className="flex items-center gap-2 text-slate-500 font-medium">
-                    <Barcode className="h-4 w-4 text-slate-400" />
-                    Barcode
-                  </span>
-                  <span className="font-mono font-semibold text-slate-900">
+                <div className="flex items-center justify-between py-3">
+                  <dt className="text-[var(--text-muted)]">Barcode</dt>
+                  <dd className="font-mono text-[var(--text-primary)]">
                     {palletDetail?.barcode || '—'}
-                  </span>
+                  </dd>
                 </div>
 
-                <div className="flex items-center justify-between p-3.5 text-xs sm:text-sm">
-                  <span className="flex items-center gap-2 text-slate-500 font-medium">
-                    <MapPin className="h-4 w-4 text-slate-400" />
-                    Location
-                  </span>
-                  <span className="font-semibold text-blue-600">
+                <div className="flex items-center justify-between py-3">
+                  <dt className="text-[var(--text-muted)]">Location</dt>
+                  <dd className="font-mono font-semibold text-[var(--text-primary)]">
                     {selectedLocation.code}
-                  </span>
+                  </dd>
                 </div>
 
-                <div className="flex items-center justify-between p-3.5 text-xs sm:text-sm">
-                  <span className="flex items-center gap-2 text-slate-500 font-medium">
-                    <Calendar className="h-4 w-4 text-slate-400" />
-                    Loaded At
-                  </span>
-                  <span className="text-right text-slate-800">
-                    {formatDate(palletDetail?.loaded_at)}
-                  </span>
+                <div className="flex items-center justify-between py-3">
+                  <dt className="text-[var(--text-muted)]">Quantity</dt>
+                  <dd className="font-mono font-semibold text-[var(--text-primary)] tabular-nums">
+                    {(palletDetail?.quantity ?? selectedLocation.pallet?.quantity ?? 0).toLocaleString()}
+                  </dd>
                 </div>
 
-                <div className="flex items-center justify-between p-3.5 text-xs sm:text-sm">
-                  <span className="flex items-center gap-2 text-slate-500 font-medium">
-                    <User className="h-4 w-4 text-slate-400" />
-                    Loaded By
-                  </span>
-                  <span className="font-medium text-slate-900">
+                <div className="flex items-center justify-between py-3">
+                  <dt className="text-[var(--text-muted)]">Loaded at</dt>
+                  <dd className="font-mono text-[var(--text-primary)] tabular-nums">
+                    {formatHumanDateTime(palletDetail?.loaded_at)}
+                  </dd>
+                </div>
+
+                <div className="flex items-center justify-between py-3">
+                  <dt className="text-[var(--text-muted)]">Loaded by</dt>
+                  <dd className="font-mono text-[var(--text-primary)]">
                     {palletDetail?.loaded_by || 'System / Seeded'}
-                  </span>
+                  </dd>
                 </div>
 
                 {palletDetail?.unloaded_at && (
                   <>
-                    <div className="flex items-center justify-between p-3.5 text-xs sm:text-sm bg-slate-50/50">
-                      <span className="flex items-center gap-2 text-slate-500 font-medium">
-                        <Calendar className="h-4 w-4 text-slate-400" />
-                        Unloaded At
-                      </span>
-                      <span className="text-right text-slate-800">
-                        {formatDate(palletDetail.unloaded_at)}
-                      </span>
+                    <div className="flex items-center justify-between py-3">
+                      <dt className="text-[var(--text-muted)]">Unloaded at</dt>
+                      <dd className="font-mono text-[var(--text-primary)] tabular-nums">
+                        {formatHumanDateTime(palletDetail.unloaded_at)}
+                      </dd>
                     </div>
-                    <div className="flex items-center justify-between p-3.5 text-xs sm:text-sm bg-slate-50/50">
-                      <span className="flex items-center gap-2 text-slate-500 font-medium">
-                        <User className="h-4 w-4 text-slate-400" />
-                        Unloaded By
-                      </span>
-                      <span className="font-medium text-slate-900">
+                    <div className="flex items-center justify-between py-3">
+                      <dt className="text-[var(--text-muted)]">Unloaded by</dt>
+                      <dd className="font-mono text-[var(--text-primary)]">
                         {palletDetail.unloaded_by || '—'}
-                      </span>
+                      </dd>
                     </div>
                   </>
                 )}
-              </div>
-
-              {/* Unload Action Button (Technician and Admin only) */}
-              {canUnload && (
-                <div className="pt-2">
-                  <button
-                    type="button"
-                    data-testid="unload-button"
-                    onClick={() => setShowUnloadDialog(true)}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-rose-700 focus:outline-hidden focus:ring-2 focus:ring-rose-500 transition-colors"
-                  >
-                    <ArrowDownUp className="h-4 w-4" />
-                    <span>Unload Pallet</span>
-                  </button>
-                  <p className="mt-1.5 text-center text-[11px] text-slate-400">
-                    Dispatches shuttle to return pallet from {selectedLocation.code} to A1.
-                  </p>
-                </div>
-              )}
+              </dl>
             </div>
           )}
         </div>
 
-        {/* Footer */}
-        <div className="border-t border-slate-200 bg-slate-50/80 p-4">
+        {/* Footer Actions */}
+        <div className="border-t border-[var(--border)] bg-[var(--bg-subtle)] p-4 space-y-2.5">
+          {canUnload && (
+            <button
+              type="button"
+              data-testid="unload-button"
+              onClick={() => setShowUnloadDialog(true)}
+              className="btn-base btn-danger w-full"
+            >
+              Unload pallet
+            </button>
+          )}
           <button
             type="button"
             onClick={onClose}
-            className="w-full rounded-lg border border-slate-300 bg-white py-2 text-xs sm:text-sm font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 focus:outline-hidden focus:ring-2 focus:ring-blue-500"
+            className="btn-base btn-secondary w-full"
           >
             Close Panel
           </button>
         </div>
       </div>
 
-      {/* Confirmation Dialog for Unload */}
       <UnloadConfirmDialog
         isOpen={showUnloadDialog}
         location={selectedLocation}

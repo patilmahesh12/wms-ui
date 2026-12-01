@@ -25,7 +25,6 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     setToasts((prev) => [...prev, newToast]);
 
-    // Auto dismiss after 4.5 seconds
     setTimeout(() => {
       removeToast(id);
     }, 4500);
@@ -42,10 +41,9 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   return (
     <ToastContext.Provider value={{ toasts, showSuccess, showError, removeToast }}>
       {children}
-      {/* Toast Notification Container */}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0"
+        className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-full max-w-md flex-col gap-2 px-4 sm:px-0"
       >
         {toasts.map((toast) => (
           <div
@@ -53,27 +51,27 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             data-testid={toast.type === 'success' ? 'toast-success' : 'toast-error'}
             role={toast.type === 'error' ? 'alert' : 'status'}
             className={cn(
-              'pointer-events-auto flex items-start justify-between gap-3 rounded-xl border p-4 shadow-lg transition-all duration-300 animate-in slide-in-from-bottom-3',
+              'pointer-events-auto flex items-start justify-between gap-3 rounded-[6px] border p-4',
               toast.type === 'success'
-                ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
-                : 'bg-rose-50 border-rose-300 text-rose-950'
+                ? 'border-[var(--accent-border)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
+                : 'border-[var(--danger-border)] bg-[var(--danger-soft)] text-[var(--danger-text)]'
             )}
           >
             <div className="flex items-start gap-2.5">
               {toast.type === 'success' ? (
-                <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600 mt-0.5" />
+                <CheckCircle2 className="h-5 w-5 shrink-0 text-[var(--accent)] mt-0.5" aria-hidden="true" />
               ) : (
-                <AlertCircle className="h-5 w-5 shrink-0 text-rose-600 mt-0.5" />
+                <AlertCircle className="h-5 w-5 shrink-0 text-[var(--danger)] mt-0.5" aria-hidden="true" />
               )}
-              <p className="text-sm font-medium leading-snug">{toast.message}</p>
+              <p className="text-[15px] font-medium leading-snug">{toast.message}</p>
             </div>
             <button
               type="button"
               onClick={() => removeToast(toast.id)}
-              className="rounded-md p-1 text-slate-400 hover:text-slate-600 focus:outline-hidden focus:ring-2 focus:ring-slate-400"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] text-[var(--text-muted)] hover:text-[var(--text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
               aria-label="Dismiss notification"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         ))}

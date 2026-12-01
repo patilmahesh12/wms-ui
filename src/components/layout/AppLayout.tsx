@@ -7,15 +7,15 @@ export const AppLayout: React.FC = () => {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+    <div className="h-full w-full overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <Header onToggleMobileNav={() => setMobileNavOpen((prev) => !prev)} />
-      <div className="flex flex-1">
-        <Sidebar
-          mobileOpen={mobileNavOpen}
-          onCloseMobile={() => setMobileNavOpen(false)}
-        />
-        <main className="flex-1 overflow-x-hidden p-4 sm:p-6 lg:p-8">
-          <div className="mx-auto max-w-7xl">
+      <Sidebar
+        mobileOpen={mobileNavOpen}
+        onCloseMobile={() => setMobileNavOpen(false)}
+      />
+      <div className="h-full pt-14 lg:pl-[240px]">
+        <main className="h-full overflow-y-auto overflow-x-hidden px-4 py-5 sm:px-6 sm:py-6">
+          <div className="w-full max-w-[1200px]">
             <Outlet />
           </div>
         </main>

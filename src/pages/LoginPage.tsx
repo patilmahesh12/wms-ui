@@ -2,40 +2,40 @@ import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { ApiError } from '@/api/client';
-import { Warehouse, Eye, EyeOff, Loader2, AlertCircle, Info } from 'lucide-react';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
 
 export const LoginPage: React.FC = () => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isServerWaking, setIsServerWaking] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const { user, login, sessionExpiredMessage, clearSessionMessage } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Redirect if already authenticated
   React.useEffect(() => {
     if (user) {
       navigate('/map', { replace: true });
     }
   }, [user, navigate]);
 
-  // Redirect destination after login
   const fromLocation = (location.state as { from?: { pathname?: string } })?.from?.pathname || '/map';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+    setIsServerWaking(false);
     clearSessionMessage();
 
     if (!username.trim()) {
-      setErrorMessage('Please enter your username.');
+      setErrorMessage('Enter your username.');
       return;
     }
     if (!password) {
-      setErrorMessage('Please enter your password.');
+      setErrorMessage('Enter your password.');
       return;
     }
 
@@ -46,22 +46,24 @@ export const LoginPage: React.FC = () => {
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.code === 'invalid_credentials') {
-          setErrorMessage('Invalid username or password.');
+          setErrorMessage('Invalid username or password. Check your entries and try again.');
         } else if (err.code === 'user_inactive') {
-          setErrorMessage('Your account has been deactivated. Please contact an administrator.');
+          setErrorMessage('This account is inactive. Contact an administrator to restore access.');
         } else if (err.status === 429 || err.code === 'throttled') {
-          setErrorMessage('Too many login attempts. Please wait a moment before trying again.');
+          setErrorMessage('Too many sign-in attempts. Wait a minute before trying again.');
         } else if (err.code === 'network_error' || err.code === 'request_timeout' || err.status === 0) {
+          setIsServerWaking(true);
           setErrorMessage(
             err.message ||
-              'Unable to reach the warehouse server. The server may be waking up from sleep (free instances spin down after inactivity). Please wait about a minute and retry.'
+              'Unable to reach the warehouse server. The server may be waking up from sleep. Wait about a minute and retry.'
           );
         } else {
-          setErrorMessage(err.message || 'Login failed. Please check your credentials.');
+          setErrorMessage(err.message || 'Sign in failed. Check your credentials and try again.');
         }
       } else {
+        setIsServerWaking(true);
         setErrorMessage(
-          'Unable to reach the warehouse server. The server may be waking up from sleep (free instances spin down after inactivity). Please wait about a minute and retry.'
+          'Unable to reach the warehouse server. The server may be waking up from sleep. Wait about a minute and retry.'
         );
       }
     } finally {
@@ -70,121 +72,132 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-screen flex-col justify-center bg-slate-50 px-4 py-12 sm:px-6 lg:px-8">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-md">
-          <Warehouse className="h-8 w-8" />
+    <div className="h-full w-full overflow-y-auto overflow-x-hidden bg-[var(--bg-canvas)]">
+      <div className="grid min-h-full grid-cols-1 lg:grid-cols-[45%_55%]">
+        {/* Left Brand Panel (45% desktop, compact top header on mobile) */}
+        <div className="login-grid-bg flex flex-col justify-center bg-[var(--accent)] px-6 py-7 text-white lg:px-12 lg:py-12">
+          <div className="max-w-md">
+            <h1 className="text-[24px] sm:text-[28px] lg:text-[32px] font-semibold tracking-tight leading-tight text-white">
+              Warehouse Management
+            </h1>
+            <p className="mt-2.5 text-[16px] lg:text-[18px] leading-relaxed text-white/90">
+              Track pallets, shuttle status and stock levels across the 5x5 warehouse.
+            </p>
+          </div>
         </div>
-        <h2 className="mt-5 text-center text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-          Sign In to WMS
-        </h2>
-        <p className="mt-1.5 text-center text-sm text-slate-500">
-          Automated Storage & Pallet Transfer System
-        </p>
-      </div>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-          {/* Session Expired Message */}
-          {sessionExpiredMessage && (
-            <div className="mb-5 flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-800">
-              <Info className="h-5 w-5 shrink-0 text-amber-600" />
-              <div>{sessionExpiredMessage}</div>
-            </div>
-          )}
+        {/* Right Sign-in Form Panel */}
+        <div className="flex items-center justify-center px-4 py-8 sm:px-8 lg:px-12">
+          <div className="w-full max-w-[420px]">
+            <div className="panel p-6 sm:p-8">
+              <h2 className="text-[28px] font-semibold tracking-tight text-[var(--text-primary)] leading-tight">
+                Sign in
+              </h2>
 
-          {/* Error Message */}
-          {errorMessage && (
-            <div
-              data-testid="login-error"
-              className="mb-5 flex items-start gap-3 rounded-lg border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-800"
-              role="alert"
-            >
-              <AlertCircle className="h-5 w-5 shrink-0 text-rose-600" />
-              <div>{errorMessage}</div>
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label
-                htmlFor="username"
-                className="block text-sm font-medium text-slate-700"
-              >
-                Username
-              </label>
-              <div className="mt-1.5">
-                <input
-                  id="username"
-                  name="username"
-                  type="text"
-                  autoComplete="username"
-                  required
-                  data-testid="login-username"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  disabled={isSubmitting}
-                  className="block w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 shadow-2xs placeholder:text-slate-400 focus:border-blue-500 focus:outline-hidden focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100 disabled:opacity-60"
-                  placeholder="e.g. demo_admin"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label
-                htmlFor="password"
-                className="block text-sm font-medium text-slate-700"
-              >
-                Password
-              </label>
-              <div className="relative mt-1.5">
-                <input
-                  id="password"
-                  name="password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  required
-                  data-testid="login-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  disabled={isSubmitting}
-                  className="block w-full rounded-lg border border-slate-300 px-3.5 py-2.5 pr-10 text-sm text-slate-900 shadow-2xs placeholder:text-slate-400 focus:border-blue-500 focus:outline-hidden focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100 disabled:opacity-60"
-                  placeholder="••••••••••••"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600 focus:outline-hidden"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  tabIndex={-1}
+              {/* Session Expired Note (icon-free bordered box) */}
+              {sessionExpiredMessage && (
+                <div
+                  role="status"
+                  className="mt-5 rounded-[4px] border border-[var(--warning-border)] bg-[var(--warning-soft)] p-3.5 text-[15px] text-[var(--warning-text)]"
                 >
-                  {showPassword ? (
-                    <EyeOff className="h-5 w-5" />
-                  ) : (
-                    <Eye className="h-5 w-5" />
-                  )}
-                </button>
-              </div>
-            </div>
+                  {sessionExpiredMessage}
+                </div>
+              )}
 
-            <div className="pt-2">
-              <button
-                type="submit"
-                data-testid="login-submit"
-                disabled={isSubmitting}
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-blue-700 focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70 transition-colors"
-              >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>Signing In...</span>
-                  </>
-                ) : (
-                  <span>Sign In</span>
-                )}
-              </button>
+              {/* Error or Waking-Server Note (icon-free bordered box) */}
+              {errorMessage && (
+                <div
+                  data-testid="login-error"
+                  role="alert"
+                  className={
+                    isServerWaking
+                      ? 'mt-5 rounded-[4px] border border-[var(--warning-border)] bg-[var(--warning-soft)] p-3.5 text-[15px] text-[var(--warning-text)]'
+                      : 'mt-5 rounded-[4px] border border-[var(--danger-border)] bg-[var(--danger-soft)] p-3.5 text-[15px] text-[var(--danger-text)]'
+                  }
+                >
+                  {errorMessage}
+                </div>
+              )}
+
+              <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+                <div>
+                  <label
+                    htmlFor="username"
+                    className="block text-[15px] font-semibold text-[var(--text-primary)] mb-1.5"
+                  >
+                    Username
+                  </label>
+                  <input
+                    id="username"
+                    name="username"
+                    type="text"
+                    autoComplete="username"
+                    required
+                    data-testid="login-username"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    disabled={isSubmitting}
+                    className="input-control h-12 font-mono text-[16px]"
+                    placeholder="demo_technician"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="password"
+                    className="block text-[15px] font-semibold text-[var(--text-primary)] mb-1.5"
+                  >
+                    Password
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="password"
+                      name="password"
+                      type={showPassword ? 'text' : 'password'}
+                      autoComplete="current-password"
+                      required
+                      data-testid="login-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      disabled={isSubmitting}
+                      className="input-control h-12 pr-12 font-mono text-[16px]"
+                      placeholder="Enter password"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-5 w-5" aria-hidden="true" />
+                      ) : (
+                        <Eye className="h-5 w-5" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="pt-1">
+                  <button
+                    type="submit"
+                    data-testid="login-submit"
+                    disabled={isSubmitting}
+                    className="btn-base btn-primary h-12 w-full text-[16px]"
+                  >
+                    {isSubmitting ? (
+                      <>
+                        <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+                        <span>Signing in...</span>
+                      </>
+                    ) : (
+                      <span>Sign in</span>
+                    )}
+                  </button>
+                </div>
+              </form>
             </div>
-          </form>
+          </div>
         </div>
       </div>
     </div>

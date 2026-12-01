@@ -47,40 +47,36 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
 
   return (
     <>
-      {/* Mobile backdrop */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs md:hidden"
+          className="fixed inset-0 z-40 bg-black/40 lg:hidden"
           onClick={onCloseMobile}
           aria-hidden="true"
         />
       )}
 
-      {/* Sidebar container */}
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-slate-200 bg-white transition-transform duration-200 ease-in-out md:static md:translate-x-0',
-          mobileOpen ? 'translate-x-0 shadow-xl' : '-translate-x-full'
+          'fixed left-0 bottom-0 flex w-[240px] flex-col border-r border-[var(--border)] bg-[var(--bg-surface)] overflow-y-auto transition-transform duration-150 ease-in-out',
+          'top-0 z-50 lg:top-14 lg:z-30 lg:translate-x-0',
+          mobileOpen ? 'translate-x-0' : '-translate-x-full'
         )}
       >
-        {/* Mobile Header inside drawer */}
-        <div className="flex h-16 items-center justify-between border-b border-slate-200 px-4 md:hidden">
-          <span className="text-sm font-bold tracking-tight text-slate-800">Navigation</span>
+        <div className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--border)] px-4 lg:hidden">
+          <span className="text-[14px] font-semibold text-[var(--text-primary)]">
+            Navigation
+          </span>
           <button
             type="button"
             onClick={onCloseMobile}
-            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-[4px] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
             aria-label="Close menu"
           >
-            <X className="h-5 w-5" />
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
-        {/* Navigation list */}
-        <nav className="flex-1 space-y-1.5 p-4">
-          <div className="px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-            Operations
-          </div>
+        <nav className="flex-1 space-y-1 py-3" aria-label="Main navigation">
           {filteredItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -91,23 +87,22 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
                 onClick={onCloseMobile}
                 className={({ isActive }) =>
                   cn(
-                    'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
+                    'flex min-h-[44px] items-center gap-3 border-l-2 px-4 py-2 text-[16px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]',
                     isActive
-                      ? 'bg-blue-50 text-blue-700 shadow-2xs font-semibold'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
+                      : 'border-transparent font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
                   )
                 }
               >
-                <Icon className="h-5 w-5 shrink-0" />
+                <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
                 <span>{item.label}</span>
               </NavLink>
             );
           })}
         </nav>
 
-        {/* Footer info */}
-        <div className="border-t border-slate-200 p-4 text-xs text-slate-400">
-          WMS System v1.0.0
+        <div className="border-t border-[var(--border-subtle)] px-4 py-3 font-mono text-[13px] text-[var(--text-muted)]">
+          5×5 Floor · 24 Storage
         </div>
       </aside>
     </>

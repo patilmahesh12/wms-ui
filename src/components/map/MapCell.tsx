@@ -1,6 +1,5 @@
 import React from 'react';
 import { WarehouseLocation } from '@/types';
-import { ArrowDownUp, PackageCheck, CheckCircle2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface MapCellProps {
@@ -10,56 +9,32 @@ interface MapCellProps {
   onClick: (location: WarehouseLocation) => void;
 }
 
-export const MapCell: React.FC<MapCellProps> = ({ location, isSelected, isHighlighted, onClick }) => {
+export const MapCell: React.FC<MapCellProps> = ({
+  location,
+  isSelected,
+  isHighlighted,
+  onClick,
+}) => {
   const { code, is_transfer_point, occupied, pallet } = location;
 
-  const getCellState = (): 'transfer' | 'occupied' | 'free' => {
-    if (is_transfer_point) return 'transfer';
-    if (occupied) return 'occupied';
-    return 'free';
-  };
-
-  const state = getCellState();
-
-  const getStyles = () => {
-    if (state === 'transfer') {
-      return {
-        container:
-          'bg-blue-50/90 border-blue-500 text-blue-950 hover:bg-blue-100/90 focus:ring-blue-500',
-        badge: 'bg-blue-200/80 text-blue-900 border-blue-300',
-        label: 'Transfer',
-        icon: ArrowDownUp,
-        iconColor: 'text-blue-700',
-      };
-    }
-    if (state === 'occupied') {
-      return {
-        container:
-          'bg-rose-50/90 border-rose-500 text-rose-950 hover:bg-rose-100/90 focus:ring-rose-500',
-        badge: 'bg-rose-200/80 text-rose-900 border-rose-300',
-        label: 'Occupied',
-        icon: PackageCheck,
-        iconColor: 'text-rose-700',
-      };
-    }
-    return {
-      container:
-        'bg-emerald-50/90 border-emerald-500 text-emerald-950 hover:bg-emerald-100/90 focus:ring-emerald-500',
-      badge: 'bg-emerald-200/80 text-emerald-900 border-emerald-300',
-      label: 'Free',
-      icon: CheckCircle2,
-      iconColor: 'text-emerald-700',
-    };
-  };
-
-  const styles = getStyles();
-  const IconComponent = styles.icon;
+  const state: 'transfer' | 'occupied' | 'free' = is_transfer_point
+    ? 'transfer'
+    : occupied
+    ? 'occupied'
+    : 'free';
 
   const accessibleLabel = is_transfer_point
     ? `Location ${code}, Transfer Point A1`
     : occupied && pallet
     ? `Storage Location ${code}, Occupied by Pallet ${pallet.pallet_number}, ${pallet.item_name}`
     : `Storage Location ${code}, Free`;
+
+  const stateStyles =
+    state === 'transfer'
+      ? 'transfer-hatch border-2 border-[var(--map-transfer-border)] text-[var(--map-transfer-text)] hover:brightness-95'
+      : state === 'occupied'
+      ? 'border border-[var(--map-occupied-border)] bg-[var(--map-occupied-bg)] text-[var(--map-occupied-text)] hover:bg-[#f5e3e3]'
+      : 'border border-[var(--map-free-border)] bg-[var(--map-free-bg)] text-[var(--map-free-text)] hover:bg-[#e3f0e6]';
 
   return (
     <button
@@ -68,65 +43,57 @@ export const MapCell: React.FC<MapCellProps> = ({ location, isSelected, isHighli
       data-state={state}
       onClick={() => onClick(location)}
       aria-label={accessibleLabel}
+      aria-pressed={isSelected}
       className={cn(
-        'group relative flex aspect-square flex-col justify-between rounded-xl border-2 p-2 sm:p-2.5 text-left transition-all duration-150',
-        'focus:outline-hidden focus:ring-2 focus:ring-offset-2',
-        styles.container,
-        isHighlighted && 'ring-4 ring-amber-400 ring-offset-2 scale-105 z-10 animate-pulse',
-        isSelected
-          ? 'ring-3 ring-blue-600 ring-offset-2 shadow-md scale-[1.02]'
-          : 'shadow-2xs hover:shadow-xs'
+        'relative flex aspect-square w-full min-w-0 lg:min-h-[96px] flex-col justify-between rounded-[4px] p-1.5 sm:p-2.5 text-left transition-colors',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2',
+        stateStyles,
+        isSelected && 'ring-2 ring-[var(--accent)] ring-offset-1',
+        isHighlighted && !isSelected && 'ring-2 ring-[#b7791f] ring-offset-1'
       )}
     >
-      {/* Top Header: Location Code and Icon */}
-      <div className="flex w-full items-center justify-between">
-        <span className="font-mono text-sm font-bold sm:text-base tracking-tight">
+      {/* Top row: cell code (13px) + occupied label */}
+      <div className="flex w-full items-baseline justify-between gap-1">
+        <span className="font-mono text-[13px] font-semibold leading-none tabular-nums">
           {code}
         </span>
-        <IconComponent
-          className={cn('h-4 w-4 sm:h-5 sm:w-5 shrink-0', styles.iconColor)}
-          aria-hidden="true"
-        />
-      </div>
-
-      {/* Middle Content (Pallet Info if occupied) */}
-      <div className="my-auto w-full overflow-hidden">
-        {state === 'transfer' ? (
-          <div className="text-[11px] font-medium text-blue-800 leading-tight">
-            I/O Point
-          </div>
-        ) : state === 'occupied' && pallet ? (
-          <div className="space-y-0.5">
-            <div className="truncate font-mono text-[11px] font-bold text-rose-950 sm:text-xs">
-              {pallet.pallet_number}
-            </div>
-            <div className="hidden truncate text-[10px] text-rose-900 sm:block">
-              {pallet.item_name}
-            </div>
-          </div>
-        ) : (
-          <div className="text-[11px] font-medium text-emerald-800">
-            Available
-          </div>
-        )}
-      </div>
-
-      {/* Bottom Status Text Badge */}
-      <div className="flex w-full items-center justify-between">
-        <span
-          className={cn(
-            'inline-flex items-center rounded-sm px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider border shadow-2xs',
-            styles.badge
-          )}
-        >
-          {styles.label}
-        </span>
-        {state === 'occupied' && pallet && (
-          <span className="hidden text-[10px] font-medium text-rose-800 sm:inline">
-            qty: {pallet.quantity}
+        {state === 'occupied' && (
+          <span className="hidden text-[13px] font-medium sm:inline">
+            Occupied
           </span>
         )}
       </div>
+
+      {/* Bottom content */}
+      {state === 'transfer' ? (
+        <div className="mt-auto w-full min-w-0">
+          <span className="block truncate text-[13px] font-semibold">
+            Transfer
+          </span>
+          <span className="hidden text-[13px] text-[var(--text-secondary)] sm:block">
+            Bay A1
+          </span>
+        </div>
+      ) : state === 'occupied' && pallet ? (
+        <div className="mt-auto w-full min-w-0 space-y-0.5">
+          <div
+            title={pallet.pallet_number}
+            className="truncate font-mono text-[13px] sm:text-[14px] font-semibold leading-tight"
+          >
+            {pallet.pallet_number}
+          </div>
+          <div className="flex items-center justify-between text-[13px] tabular-nums">
+            <span className="font-mono text-[var(--map-occupied-text)]">
+              <span className="hidden sm:inline">Qty </span>
+              {pallet.quantity}
+            </span>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-auto">
+          <span className="text-[13px] font-medium">Free</span>
+        </div>
+      )}
     </button>
   );
 };
